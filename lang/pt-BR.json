@@ -18,8 +18,8 @@
         "Borda": "Borda a borda"
       },
       "incluirElevacao": {
-        "Nome": "Considerar elevação",
-        "Dica": "Inclui a diferença de elevação entre os tokens (distância 3D)."
+        "Nome": "Considerar altura",
+        "Dica": "Inclui a altura na distância (3D): a elevação de cada token e o tamanho dele (um token ocupa da sua elevação até a elevação + o seu tamanho, como um cubo). Mede entre os pontos mais próximos, com a regra de diagonais da cena (Foundry v13+)."
       },
       "mostrarAoPassar": {
         "Nome": "Mostrar ao passar o mouse",

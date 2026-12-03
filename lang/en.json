@@ -18,8 +18,8 @@
         "Borda": "Edge to edge"
       },
       "incluirElevacao": {
-        "Nome": "Include elevation",
-        "Dica": "Includes the elevation difference between tokens (3D distance)."
+        "Nome": "Consider height",
+        "Dica": "Includes height in the distance (3D): each token's elevation and size (a token occupies from its elevation up to elevation + its size, like a cube). Measures between the closest points, using the scene's diagonal rule (Foundry v13+)."
       },
       "mostrarAoPassar": {
         "Nome": "Show on hover",

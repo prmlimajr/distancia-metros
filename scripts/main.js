@@ -58,12 +58,37 @@ function pontosMaisProximos(a, b, recuo) {
 }
 
 /**
+ * Faixa vertical ocupada pelo token, em unidades da cena: da elevação até a elevação + a altura. A altura é
+ * o tamanho do token (um token 2x2 numa grade de 1,5m tem 3m de altura), como um cubo. Recuada `recuo`
+ * de cada lado, como no plano (meia célula: o centro da "camada" mais próxima do outro token).
+ */
+function faixaVertical(token, recuo) {
+  const base = token.document.elevation ?? 0;
+  const altura = Math.max(token.document.width ?? 1, token.document.height ?? 1) * canvas.grid.distance;
+  const r = Math.min(recuo, altura / 2);
+  return [base + r, base + altura - r];
+}
+
+/** Elevações mais próximas entre os dois tokens (as faixas verticais de cada um, como os retângulos no plano). */
+function elevacoesMaisProximas(a, b, recuo) {
+  const [a0, a1] = faixaVertical(a, recuo);
+  const [b0, b1] = faixaVertical(b, recuo);
+  if (a1 < b0) return [a1, b0];
+  if (b1 < a0) return [a0, b1];
+  const v = (Math.max(a0, b0) + Math.min(a1, b1)) / 2; // sobreposição: mesma altura
+  return [v, v];
+}
+
+/** O Foundry mede caminhos em 3D (pontos com elevação) a partir do v13. */
+const medicao3D = () => (game.release?.generation ?? 0) >= 13;
+
+/**
  * Distância em metros entre dois tokens.
  * @param {Token|TokenDocument|string} origem
  * @param {Token|TokenDocument|string} alvo
  * @param {object} [opcoes]
  * @param {"centro"|"borda"} [opcoes.modo]   centro-a-centro ou borda-a-borda
- * @param {boolean} [opcoes.elevacao]         considerar diferença de elevação (3D)
+ * @param {boolean} [opcoes.elevacao]         considerar a altura (elevação e tamanho dos tokens, distância 3D)
  */
 export function medirDistancia(origem, alvo, { modo = cfg("modoMedicao"), elevacao = cfg("incluirElevacao") } = {}) {
   const a = resolverToken(origem);
@@ -77,11 +102,18 @@ export function medirDistancia(origem, alvo, { modo = cfg("modoMedicao"), elevac
   const recuo = modo === "borda" && canvas.grid.isGridless ? 0 : meiaCelula;
   const [p, q] = pontosMaisProximos(a, b, recuo);
   // measurePath respeita o tipo de grade e a regra de diagonais configurada no sistema/cena.
-  let d = canvas.grid.measurePath([p, q]).distance;
+  if (!elevacao) return canvas.grid.measurePath([p, q]).distance * fatorParaMetros();
 
-  if (elevacao) {
-    const dz = (b.document.elevation ?? 0) - (a.document.elevation ?? 0);
-    d = Math.hypot(d, dz);
+  // Altura: do ponto mais próximo da faixa vertical de cada token (elevação até elevação + tamanho).
+  // Em cena sem grade, borda a borda: sem recuo também na vertical.
+  const recuoVertical = recuo ? canvas.grid.distance / 2 : 0;
+  const [za, zb] = elevacoesMaisProximas(a, b, recuoVertical);
+  let d;
+  if (medicao3D()) {
+    // v13+: medição 3D da própria grade (a subida conta como movimento, com a mesma regra de diagonais)
+    d = canvas.grid.measurePath([{ ...p, elevation: za }, { ...q, elevation: zb }]).distance;
+  } else {
+    d = Math.hypot(canvas.grid.measurePath([p, q]).distance, zb - za);
   }
   return d * fatorParaMetros();
 }
@@ -186,7 +218,7 @@ Hooks.once("init", () => {
     choices: { centro: "DISTM.Config.modoMedicao.Centro", borda: "DISTM.Config.modoMedicao.Borda" },
     onChange: atualizarRotulo
   });
-  registrar("incluirElevacao", { scope: "world", type: Boolean, default: false, onChange: atualizarRotulo });
+  registrar("incluirElevacao", { scope: "world", type: Boolean, default: true, onChange: atualizarRotulo });
   registrar("mostrarAoPassar", { scope: "client", type: Boolean, default: true, onChange: atualizarRotulo });
   registrar("casasDecimais", {
     scope: "client", type: Number, default: 1,
